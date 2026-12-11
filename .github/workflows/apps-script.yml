@@ -1,0 +1,69 @@
+name: Apps Script
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, gas-staging]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Check Apps Script behavior
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - run: |
+          node --check code.js
+          node --test
+
+  deploy-staging:
+    name: Update the staging Apps Script
+    if: github.event_name == 'push'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: gas-staging
+    concurrency:
+      group: gas-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - name: Install clasp
+        run: npm install --global @google/clasp@3.4.1
+      - name: Push and verify the staging source
+        env:
+          GAS_STAGING_SCRIPT_ID: ${{ vars.GAS_STAGING_SCRIPT_ID }}
+          GAS_STAGING_CLASP_AUTH: ${{ secrets.GAS_STAGING_CLASP_AUTH }}
+        run: |
+          if [[ ! "$GAS_STAGING_SCRIPT_ID" =~ ^[A-Za-z0-9_-]+$ ]] || [[ -z "$GAS_STAGING_CLASP_AUTH" ]]; then
+            echo "::error::Set GAS_STAGING_SCRIPT_ID and GAS_STAGING_CLASP_AUTH in the gas-staging environment."
+            exit 1
+          fi
+
+          umask 077
+          upload_dir="$(mktemp -d "$RUNNER_TEMP/gas-upload.XXXXXX")"
+          verify_dir="$(mktemp -d "$RUNNER_TEMP/gas-verify.XXXXXX")"
+          auth_file="$(mktemp "$RUNNER_TEMP/gas-auth.XXXXXX")"
+          printf '%s' "$GAS_STAGING_CLASP_AUTH" > "$auth_file"
+          unset GAS_STAGING_CLASP_AUTH
+          cp code.js appsscript.json "$upload_dir/"
+          jq -n --arg scriptId "$GAS_STAGING_SCRIPT_ID" '{scriptId: $scriptId}' > "$upload_dir/.clasp.json"
+          cp "$upload_dir/.clasp.json" "$verify_dir/.clasp.json"
+
+          clasp --auth "$auth_file" --project "$upload_dir/.clasp.json" push --force
+          clasp --auth "$auth_file" --project "$verify_dir/.clasp.json" pull
+          cmp "$upload_dir/code.js" "$verify_dir/code.js"
