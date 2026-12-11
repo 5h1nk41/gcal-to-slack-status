@@ -64,7 +64,7 @@ const vacation = event("有給", { start: time(0), end: time(0, 0, 11), allDay: 
 test("a running meeting takes priority over an all-day event", () => {
   assert.deepEqual(runMain([vacation, event("定例会議")]), {
     status_text: "定例会議（9:45〜10:30）",
-    status_emoji: ":meet:",
+    status_emoji: ":speech_balloon:",
   });
 });
 
@@ -81,11 +81,30 @@ test("declined, tentative, unanswered, and longer-than-one-day events are skippe
   });
 });
 
-test("a break uses the coffee emoji", () => {
-  assert.deepEqual(runMain([event("昼休憩")]), {
-    status_text: "昼休憩（9:45〜10:30）",
-    status_emoji: ":coffee:",
-  });
+test("a one-on-one uses the meeting emoji", () => {
+  assert.equal(runMain([event("1on1")]).status_emoji, ":speech_balloon:");
+});
+
+test("breaks, travel and off-hours use the away emoji", () => {
+  for (const title of ["昼休憩", "会議室へ移動", "業務時間外"]) {
+    assert.deepEqual(runMain([event(title)]), {
+      status_text: `${title}（9:45〜10:30）`,
+      status_emoji: ":door:",
+    });
+  }
+});
+
+test("time off takes precedence over meeting keywords", () => {
+  assert.equal(runMain([event("夏季休暇（定例会議は欠席）")]).status_emoji, ":palm_tree:");
+});
+
+test("ordinary work and other events use the calendar emoji", () => {
+  for (const title of ["資料作成", "合宿", "イベント"]) {
+    assert.deepEqual(runMain([event(title)]), {
+      status_text: `${title}（9:45〜10:30）`,
+      status_emoji: ":calendar:",
+    });
+  }
 });
 
 test("no current events clears the Slack status", () => {

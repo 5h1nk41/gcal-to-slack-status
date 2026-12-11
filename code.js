@@ -2,13 +2,9 @@ const MAX_EVENT_DURATION_MS = 24 * 60 * 60 * 1000;
 const INACTIVE_GUEST_STATUSES = ["NO", "MAYBE", "INVITED"];
 
 const STATUS_EMOJI_RULES = [
-  [/定例|MTG|ミーティング|会議|チェックイン/, ":meet:"],
-  [/作業|調査|処理|業務|設計|構築|準備|作成|情報収集|対応|棚卸し|Schedule|Check/, ":computer:"],
-  [/休憩|昼休憩/, ":coffee:"],
-  [/退勤|業務時間外|早退|外出/, ":exit:"],
-  [/移動|通勤/, ":bus:"],
-  [/公休|有給|時期指定休暇|夏季休暇|冬季休暇|長期休暇/, ":palm_tree:"],
-  [/お産|合宿/, ":いちごそば:"],
+  [/公休|有給|(?:時期指定|夏季|冬季|長期)休暇|^休暇$/, ":palm_tree:"],
+  [/休憩|移動|通勤|外出|退勤|業務時間外|早退/, ":door:"],
+  [/定例|MTG|ミーティング|会議|チェックイン|1on1|打ち合わせ/i, ":speech_balloon:"],
 ];
 
 function main() {
@@ -56,7 +52,7 @@ function buildProfile(event) {
 
   return {
     status_text: title + "（" + start + "〜" + end + "）",
-    status_emoji: rule ? rule[1] : ":spiral_calendar_pad:",
+    status_emoji: rule ? rule[1] : ":calendar:",
   };
 }
 
